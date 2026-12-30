@@ -435,6 +435,9 @@ folderPills.addEventListener("click", async (e) => {
 
 // Init
 (async function init() {
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
   const urlParams = new URLSearchParams(window.location.search);
   const err = urlParams.get("error");
   if (err) {
