@@ -30,6 +30,8 @@ CLERK_PUBLISHABLE_KEY = (
     or ""
 )
 CLERK_SECRET_KEY = os.environ.get("CLERK_SECRET_KEY", "")
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
 
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 os.makedirs(STATIC_DIR, exist_ok=True)
