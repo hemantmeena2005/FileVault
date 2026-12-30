@@ -13,6 +13,7 @@ import os
 import secrets
 import sqlite3
 import urllib.parse
+import urllib.request
 from datetime import datetime, timezone
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -21,6 +22,8 @@ UPLOAD_DIR = os.path.join(BASE_DIR, "uploads")
 DB_PATH = os.path.join(BASE_DIR, "vault.db")
 SECRET_KEY = os.environ.get("VAULT_SECRET", "dev-secret-key-change-in-prod-9f8a7b6c")
 PORT = int(os.environ.get("PORT", "8080"))
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
 
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 os.makedirs(STATIC_DIR, exist_ok=True)
@@ -165,6 +168,117 @@ class VaultHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
+
+        if path == "/api/auth/google":
+            if not GOOGLE_CLIENT_ID or not GOOGLE_CLIENT_SECRET:
+                self.send_response(302)
+                self.send_header("Location", "/?error=Google+Sign-In+is+not+configured+yet")
+                self.end_headers()
+                return
+            state = secrets.token_hex(16)
+            proto = self.headers.get("X-Forwarded-Proto", "http")
+            host = self.headers.get("Host", f"127.0.0.1:{PORT}")
+            redirect_uri = f"{proto}://{host}/api/auth/google/callback"
+            params = urllib.parse.urlencode(
+                {
+                    "client_id": GOOGLE_CLIENT_ID,
+                    "redirect_uri": redirect_uri,
+                    "response_type": "code",
+                    "scope": "openid email profile",
+                    "state": state,
+                    "prompt": "select_account",
+                }
+            )
+            c = http.cookies.SimpleCookie()
+            c["oauth_state"] = state
+            c["oauth_state"]["path"] = "/"
+            c["oauth_state"]["httponly"] = True
+            c["oauth_state"]["max-age"] = 300
+            self.send_response(302)
+            self.send_header("Set-Cookie", c["oauth_state"].OutputString())
+            self.send_header("Location", f"https://accounts.google.com/o/oauth2/v2/auth?{params}")
+            self.end_headers()
+            return
+
+        if path == "/api/auth/google/callback":
+            qs = urllib.parse.parse_qs(parsed.query)
+            code = qs.get("code", [""])[0]
+            state = qs.get("state", [""])[0]
+            cookie_header = self.headers.get("Cookie", "")
+            cookies = http.cookies.SimpleCookie()
+            cookies.load(cookie_header)
+            saved_state = cookies["oauth_state"].value if "oauth_state" in cookies else ""
+
+            if not code or not state or not hmac.compare_digest(state, saved_state):
+                self.send_response(302)
+                self.send_header("Location", "/?error=Google+Sign-In+failed")
+                self.end_headers()
+                return
+
+            proto = self.headers.get("X-Forwarded-Proto", "http")
+            host = self.headers.get("Host", f"127.0.0.1:{PORT}")
+            redirect_uri = f"{proto}://{host}/api/auth/google/callback"
+
+            try:
+                token_data = urllib.parse.urlencode(
+                    {
+                        "code": code,
+                        "client_id": GOOGLE_CLIENT_ID,
+                        "client_secret": GOOGLE_CLIENT_SECRET,
+                        "redirect_uri": redirect_uri,
+                        "grant_type": "authorization_code",
+                    }
+                ).encode("utf-8")
+                req = urllib.request.Request(
+                    "https://oauth2.googleapis.com/token",
+                    data=token_data,
+                    headers={"Content-Type": "application/x-www-form-urlencoded"},
+                )
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    tokens = json.loads(resp.read().decode("utf-8"))
+
+                info_req = urllib.request.Request(
+                    "https://www.googleapis.com/oauth2/v2/userinfo",
+                    headers={"Authorization": f"Bearer {tokens['access_token']}"},
+                )
+                with urllib.request.urlopen(info_req, timeout=10) as resp:
+                    profile = json.loads(resp.read().decode("utf-8"))
+            except Exception:
+                self.send_response(302)
+                self.send_header("Location", "/?error=Could+not+verify+Google+account")
+                self.end_headers()
+                return
+
+            email_addr = (profile.get("email") or "").strip().lower()
+            name = (profile.get("name") or email_addr.split("@")[0]).strip()
+            if not email_addr:
+                self.send_response(302)
+                self.send_header("Location", "/?error=No+email+from+Google")
+                self.end_headers()
+                return
+
+            with get_db() as conn:
+                user = conn.execute(
+                    "SELECT id FROM users WHERE email = ?", (email_addr,)
+                ).fetchone()
+                if user:
+                    user_id = user["id"]
+                else:
+                    pw_hash, salt = hash_password(secrets.token_hex(32))
+                    now = datetime.now(timezone.utc).isoformat()
+                    cur = conn.execute(
+                        "INSERT INTO users (name, email, password_hash, salt, created_at) VALUES (?, ?, ?, ?, ?)",
+                        (name, email_addr, pw_hash, salt, now),
+                    )
+                    user_id = cur.lastrowid
+                    conn.commit()
+
+            session_cookie = self.make_session_cookie(sign_token(user_id))
+            self.send_response(302)
+            self.send_header("Set-Cookie", session_cookie)
+            self.send_header("Location", "/")
+            self.end_headers()
+            return
 
         if path == "/api/me":
             user = self.get_current_user()

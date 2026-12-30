@@ -425,6 +425,12 @@ folderPills.addEventListener("click", async (e) => {
 
 // Init
 (async function init() {
+  const urlParams = new URLSearchParams(window.location.search);
+  const err = urlParams.get("error");
+  if (err) {
+    showToast(err, "error");
+    window.history.replaceState({}, "", "/");
+  }
   try {
     const res = await fetch("/api/me");
     if (res.ok) {
