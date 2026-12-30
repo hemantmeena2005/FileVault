@@ -446,48 +446,6 @@ folderPills.addEventListener("click", async (e) => {
   }
 
   try {
-    const cfgRes = await fetch("/api/config");
-    const cfg = await cfgRes.json();
-    if (cfg.clerkPublishableKey) {
-      await new Promise((resolve, reject) => {
-        const script = document.createElement("script");
-        script.src = "https://cdn.jsdelivr.net/npm/@clerk/clerk-js@latest/dist/clerk.browser.js";
-        script.setAttribute("data-clerk-publishable-key", cfg.clerkPublishableKey);
-        script.crossOrigin = "anonymous";
-        script.onload = resolve;
-        script.onerror = reject;
-        document.head.appendChild(script);
-      });
-      clerkInstance = window.Clerk;
-      await clerkInstance.load();
-
-      if (clerkInstance.user) {
-        document.getElementById("local-auth-box").classList.add("hidden");
-        document.getElementById("local-user-controls").classList.add("hidden");
-        clerkInstance.mountUserButton(document.getElementById("clerk-user-button"));
-        enterDashboard({
-          name: clerkInstance.user.fullName || clerkInstance.user.primaryEmailAddress?.emailAddress || "User",
-        });
-      } else {
-        document.getElementById("local-auth-box").classList.add("hidden");
-        document.getElementById("clerk-auth-box").classList.remove("hidden");
-        authView.classList.remove("hidden");
-        const signInBtn = document.getElementById("clerk-signin-btn");
-        signInBtn.addEventListener("click", () => clerkInstance.openSignIn());
-        try {
-          clerkInstance.mountSignIn(document.getElementById("clerk-sign-in"));
-          signInBtn.classList.add("hidden");
-        } catch {
-          // Keep the Sign In / Sign Up button visible
-        }
-      }
-      return;
-    }
-  } catch {
-    // Fallback to local auth if Clerk fails to load
-  }
-
-  try {
     const res = await fetch("/api/me");
     if (res.ok) {
       const data = await res.json();
