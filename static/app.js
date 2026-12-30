@@ -461,16 +461,16 @@ folderPills.addEventListener("click", async (e) => {
       clerkInstance = window.Clerk;
       await clerkInstance.load();
 
-      document.getElementById("local-auth-box").classList.add("hidden");
-      document.getElementById("clerk-auth-box").classList.remove("hidden");
-      document.getElementById("local-user-controls").classList.add("hidden");
-
       if (clerkInstance.user) {
+        document.getElementById("local-auth-box").classList.add("hidden");
+        document.getElementById("local-user-controls").classList.add("hidden");
         clerkInstance.mountUserButton(document.getElementById("clerk-user-button"));
         enterDashboard({
           name: clerkInstance.user.fullName || clerkInstance.user.primaryEmailAddress?.emailAddress || "User",
         });
       } else {
+        document.getElementById("local-auth-box").classList.add("hidden");
+        document.getElementById("clerk-auth-box").classList.remove("hidden");
         authView.classList.remove("hidden");
         clerkInstance.mountSignIn(document.getElementById("clerk-sign-in"));
       }
