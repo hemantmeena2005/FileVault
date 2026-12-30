@@ -750,55 +750,97 @@ body {
 
 /* Mobile Responsiveness */
 @media (max-width: 640px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
   .auth-wrapper {
     padding: 16px;
   }
 
   .auth-card {
     padding: 24px 18px;
-    border-radius: 16px;
+    border-radius: 18px;
   }
 
   .navbar {
-    padding: 12px 16px;
+    padding: 10px 14px;
+    gap: 8px;
+  }
+
+  .nav-left {
+    gap: 8px;
   }
 
   .nav-title {
     font-size: 0.95rem;
   }
 
+  .nav-right {
+    gap: 8px;
+  }
+
+  .user-pill {
+    padding: 3px 10px 3px 4px;
+  }
+
   .user-name {
-    max-width: 90px;
+    max-width: 72px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    font-size: 0.8rem;
+  }
+
+  #logout-btn {
+    padding: 7px 12px;
+    font-size: 0.8rem;
   }
 
   .container {
-    padding: 18px 14px 48px;
+    padding: 16px 14px 48px;
   }
 
   .drop-zone {
-    padding: 24px 14px;
+    padding: 22px 14px;
+    border-radius: 16px;
+    margin-bottom: 18px;
+  }
+
+  .drop-zone h3 {
+    font-size: 1rem;
   }
 
   .upload-controls {
-    flex-direction: column;
-    gap: 6px;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 8px 10px;
+    width: 100%;
+    text-align: left;
+    margin-top: 4px;
+  }
+
+  .upload-controls select {
+    width: 100%;
+    padding: 8px 10px;
   }
 
   .folders-bar {
     flex-direction: column;
     align-items: stretch;
+    gap: 10px;
   }
 
   .folder-pills,
   .category-pills {
     flex-wrap: nowrap;
     overflow-x: auto;
-    padding-bottom: 4px;
+    padding-bottom: 6px;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
+    scroll-snap-type: x proximity;
   }
 
   .folder-pills::-webkit-scrollbar,
@@ -809,28 +851,58 @@ body {
   .pill,
   .folder-pill-wrap {
     flex-shrink: 0;
+    scroll-snap-align: start;
+  }
+
+  .pill {
+    padding: 8px 14px;
+    font-size: 0.84rem;
   }
 
   #new-folder-btn {
-    align-self: flex-start;
+    width: 100%;
+    padding: 9px 14px;
   }
 
   .toolbar {
     flex-direction: column;
     align-items: stretch;
+    gap: 12px;
   }
 
   .search-box {
     max-width: none;
     min-width: 0;
+    padding: 10px 14px;
   }
 
   .docs-grid {
     grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .doc-card {
+    padding: 14px;
   }
 
   .doc-selects {
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .doc-select {
+    padding: 7px 8px;
+    font-size: 0.82rem !important;
+  }
+
+  .doc-actions {
+    gap: 8px;
+  }
+
+  .doc-actions .btn {
+    min-height: 38px;
+    font-size: 0.84rem;
   }
 
   .modal {
