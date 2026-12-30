@@ -472,7 +472,14 @@ folderPills.addEventListener("click", async (e) => {
         document.getElementById("local-auth-box").classList.add("hidden");
         document.getElementById("clerk-auth-box").classList.remove("hidden");
         authView.classList.remove("hidden");
-        clerkInstance.mountSignIn(document.getElementById("clerk-sign-in"));
+        const signInBtn = document.getElementById("clerk-signin-btn");
+        signInBtn.addEventListener("click", () => clerkInstance.openSignIn());
+        try {
+          clerkInstance.mountSignIn(document.getElementById("clerk-sign-in"));
+          signInBtn.classList.add("hidden");
+        } catch {
+          // Keep the Sign In / Sign Up button visible
+        }
       }
       return;
     }
