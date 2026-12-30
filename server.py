@@ -24,7 +24,11 @@ UPLOAD_DIR = os.path.join(BASE_DIR, "uploads")
 DB_PATH = os.path.join(BASE_DIR, "vault.db")
 SECRET_KEY = os.environ.get("VAULT_SECRET", "dev-secret-key-change-in-prod-9f8a7b6c")
 PORT = int(os.environ.get("PORT", "8080"))
-CLERK_PUBLISHABLE_KEY = os.environ.get("CLERK_PUBLISHABLE_KEY", "")
+CLERK_PUBLISHABLE_KEY = (
+    os.environ.get("CLERK_PUBLISHABLE_KEY")
+    or os.environ.get("NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY")
+    or ""
+)
 CLERK_SECRET_KEY = os.environ.get("CLERK_SECRET_KEY", "")
 
 os.makedirs(UPLOAD_DIR, exist_ok=True)
