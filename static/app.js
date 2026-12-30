@@ -255,7 +255,7 @@ function renderDocuments(docs) {
       </div>
       <div class="doc-actions">
         ${canPreview ? `<button class="btn btn-ghost btn-sm preview-btn" type="button">Preview</button>` : ""}
-        <a class="btn btn-ghost btn-sm" href="/api/documents/${doc.id}/download">Download</a>
+        <button class="btn btn-ghost btn-sm download-btn" type="button">Download</button>
         <button class="btn btn-danger-ghost btn-sm delete-btn" type="button">Delete</button>
       </div>
     `;
@@ -270,6 +270,7 @@ function renderDocuments(docs) {
     if (canPreview) {
       card.querySelector(".preview-btn").addEventListener("click", () => openPreview(doc));
     }
+    card.querySelector(".download-btn").addEventListener("click", () => downloadDocument(doc));
     card.querySelector(".delete-btn").addEventListener("click", () => deleteDocument(doc.id));
     docsGrid.appendChild(card);
   }
@@ -350,22 +351,49 @@ async function deleteDocument(id) {
   }
 }
 
-// Preview Modal
-function openPreview(doc) {
-  modalTitle.textContent = doc.original_name;
-  modalBody.innerHTML = "";
-  const url = `/api/documents/${doc.id}/download?inline=1`;
-  if (doc.mime_type.startsWith("image/")) {
-    const img = document.createElement("img");
-    img.src = url;
-    img.alt = doc.original_name;
-    modalBody.appendChild(img);
-  } else {
-    const iframe = document.createElement("iframe");
-    iframe.src = url;
-    modalBody.appendChild(iframe);
+// Preview Modal & Download
+async function downloadDocument(doc) {
+  try {
+    const res = await apiFetch(`/api/documents/${doc.id}/download`);
+    if (!res.ok) throw new Error("Download failed");
+    const blob = await res.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = blobUrl;
+    a.download = doc.original_name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+  } catch (err) {
+    showToast(err.message, "error");
   }
+}
+
+async function openPreview(doc) {
+  modalTitle.textContent = doc.original_name;
+  modalBody.innerHTML = `<p style="color: var(--text-muted);">Loading preview...</p>`;
   previewModal.classList.remove("hidden");
+
+  try {
+    const res = await apiFetch(`/api/documents/${doc.id}/download?inline=1`);
+    if (!res.ok) throw new Error("Could not load preview");
+    const blob = await res.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    modalBody.innerHTML = "";
+    if (doc.mime_type.startsWith("image/")) {
+      const img = document.createElement("img");
+      img.src = blobUrl;
+      img.alt = doc.original_name;
+      modalBody.appendChild(img);
+    } else {
+      const iframe = document.createElement("iframe");
+      iframe.src = blobUrl;
+      modalBody.appendChild(iframe);
+    }
+  } catch (err) {
+    modalBody.innerHTML = `<p style="color: #fca5a5;">${err.message}</p>`;
+  }
 }
 
 function closePreview() {
