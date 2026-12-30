@@ -446,6 +446,45 @@ folderPills.addEventListener("click", async (e) => {
   }
 
   try {
+    const cfgRes = await fetch("/api/config");
+    const cfg = await cfgRes.json();
+    if (cfg.clerkPublishableKey) {
+      const googleBtn = document.querySelector(".btn-google");
+      if (googleBtn) {
+        googleBtn.addEventListener("click", async (e) => {
+          e.preventDefault();
+          try {
+            if (!clerkInstance) {
+              await new Promise((resolve, reject) => {
+                const script = document.createElement("script");
+                script.src = "https://cdn.jsdelivr.net/npm/@clerk/clerk-js@latest/dist/clerk.browser.js";
+                script.setAttribute("data-clerk-publishable-key", cfg.clerkPublishableKey);
+                script.crossOrigin = "anonymous";
+                script.onload = resolve;
+                script.onerror = reject;
+                document.head.appendChild(script);
+              });
+              clerkInstance = window.Clerk;
+              await clerkInstance.load();
+            }
+            if (clerkInstance.user) {
+              enterDashboard({
+                name: clerkInstance.user.fullName || clerkInstance.user.primaryEmailAddress?.emailAddress || "User",
+              });
+            } else {
+              clerkInstance.redirectToSignIn({ redirectUrl: window.location.href });
+            }
+          } catch {
+            showToast("Could not open Clerk Sign-In", "error");
+          }
+        });
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  try {
     const res = await fetch("/api/me");
     if (res.ok) {
       const data = await res.json();
