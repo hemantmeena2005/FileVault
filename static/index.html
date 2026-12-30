@@ -31,6 +31,11 @@
         </div>
       </div>
 
+      <div id="clerk-auth-box" class="hidden">
+        <div id="clerk-sign-in"></div>
+      </div>
+
+      <div id="local-auth-box">
       <div class="auth-tabs" role="tablist">
         <button id="tab-login" class="tab-btn active" type="button">Sign In</button>
         <button id="tab-signup" class="tab-btn" type="button">Create Account</button>
@@ -74,6 +79,7 @@
         </svg>
         Continue with Google
       </a>
+      </div>
     </div>
   </main>
 
@@ -90,11 +96,14 @@
         <span class="nav-title">Personal Vault</span>
       </div>
       <div class="nav-right">
-        <div class="user-pill">
-          <span id="user-avatar" class="avatar">U</span>
-          <span id="user-name" class="user-name">User</span>
+        <div id="clerk-user-button"></div>
+        <div id="local-user-controls" class="nav-right">
+          <div class="user-pill">
+            <span id="user-avatar" class="avatar">U</span>
+            <span id="user-name" class="user-name">User</span>
+          </div>
+          <button id="logout-btn" class="btn btn-ghost" type="button">Sign Out</button>
         </div>
-        <button id="logout-btn" class="btn btn-ghost" type="button">Sign Out</button>
       </div>
     </header>
 

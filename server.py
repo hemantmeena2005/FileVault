@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Personal Document Vault - Backend Server."""
 
+import base64
 import email.parser
 import email.policy
 import hashlib
@@ -12,6 +13,7 @@ import mimetypes
 import os
 import secrets
 import sqlite3
+import time
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
@@ -22,8 +24,8 @@ UPLOAD_DIR = os.path.join(BASE_DIR, "uploads")
 DB_PATH = os.path.join(BASE_DIR, "vault.db")
 SECRET_KEY = os.environ.get("VAULT_SECRET", "dev-secret-key-change-in-prod-9f8a7b6c")
 PORT = int(os.environ.get("PORT", "8080"))
-GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
-GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
+CLERK_PUBLISHABLE_KEY = os.environ.get("CLERK_PUBLISHABLE_KEY", "")
+CLERK_SECRET_KEY = os.environ.get("CLERK_SECRET_KEY", "")
 
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 os.makedirs(STATIC_DIR, exist_ok=True)
@@ -142,6 +144,40 @@ class VaultHandler(http.server.BaseHTTPRequestHandler):
         return json.loads(raw.decode("utf-8"))
 
     def get_current_user(self):
+        # 1. Check Clerk Bearer token
+        auth_header = self.headers.get("Authorization", "")
+        if auth_header.startswith("Bearer "):
+            token = auth_header[7:].strip()
+            try:
+                parts = token.split(".")
+                if len(parts) == 3:
+                    payload_b64 = parts[1] + "=" * (-len(parts[1]) % 4)
+                    payload = json.loads(base64.urlsafe_b64decode(payload_b64).decode("utf-8"))
+                    sub = payload.get("sub")
+                    exp = payload.get("exp", 0)
+                    if sub and exp > time.time():
+                        with get_db() as conn:
+                            row = conn.execute(
+                                "SELECT id, name, email, created_at FROM users WHERE email = ?",
+                                (sub,),
+                            ).fetchone()
+                            if not row:
+                                pw_hash, salt = hash_password(secrets.token_hex(32))
+                                now = datetime.now(timezone.utc).isoformat()
+                                cur = conn.execute(
+                                    "INSERT INTO users (name, email, password_hash, salt, created_at) VALUES (?, ?, ?, ?, ?)",
+                                    (sub, sub, pw_hash, salt, now),
+                                )
+                                conn.commit()
+                                row = conn.execute(
+                                    "SELECT id, name, email, created_at FROM users WHERE id = ?",
+                                    (cur.lastrowid,),
+                                ).fetchone()
+                            return dict(row)
+            except Exception:
+                pass
+
+        # 2. Fallback to local session cookie
         cookie_header = self.headers.get("Cookie", "")
         cookies = http.cookies.SimpleCookie()
         cookies.load(cookie_header)
@@ -279,6 +315,9 @@ class VaultHandler(http.server.BaseHTTPRequestHandler):
             self.send_header("Location", "/")
             self.end_headers()
             return
+
+        if path == "/api/config":
+            return self.send_json(200, {"clerkPublishableKey": CLERK_PUBLISHABLE_KEY})
 
         if path == "/api/me":
             user = self.get_current_user()

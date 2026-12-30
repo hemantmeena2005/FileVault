@@ -32,6 +32,16 @@ let activeCategory = "All";
 let activeFolder = "all";
 let searchQuery = "";
 let foldersList = [];
+let clerkInstance = null;
+
+async function apiFetch(url, options = {}) {
+  const headers = new Headers(options.headers || {});
+  if (clerkInstance && clerkInstance.session) {
+    const token = await clerkInstance.session.getToken();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+  }
+  return fetch(url, { ...options, headers });
+}
 
 const CATEGORIES = ["Identity", "Financial", "Medical", "Education", "Work", "Other"];
 
@@ -139,7 +149,7 @@ function enterDashboard(user) {
 
 async function loadFolders() {
   try {
-    const res = await fetch("/api/folders");
+    const res = await apiFetch("/api/folders");
     if (!res.ok) return;
     const data = await res.json();
     foldersList = data.folders || [];
@@ -187,7 +197,7 @@ async function loadDocuments() {
   if (searchQuery) params.set("q", searchQuery);
 
   try {
-    const res = await fetch(`/api/documents?${params.toString()}`);
+    const res = await apiFetch(`/api/documents?${params.toString()}`);
     if (res.status === 401) {
       dashboardView.classList.add("hidden");
       authView.classList.remove("hidden");
@@ -300,7 +310,7 @@ async function uploadFiles(files) {
   }
 
   try {
-    const res = await fetch("/api/documents", {
+    const res = await apiFetch("/api/documents", {
       method: "POST",
       body: formData,
     });
@@ -315,7 +325,7 @@ async function uploadFiles(files) {
 
 async function updateDocument(id, payload) {
   try {
-    const res = await fetch(`/api/documents/${id}`, {
+    const res = await apiFetch(`/api/documents/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -331,7 +341,7 @@ async function updateDocument(id, payload) {
 async function deleteDocument(id) {
   if (!confirm("Delete this document permanently?")) return;
   try {
-    const res = await fetch(`/api/documents/${id}`, { method: "DELETE" });
+    const res = await apiFetch(`/api/documents/${id}`, { method: "DELETE" });
     if (!res.ok) throw new Error("Delete failed");
     showToast("Document deleted");
     loadDocuments();
@@ -385,7 +395,7 @@ newFolderBtn.addEventListener("click", async () => {
   const name = prompt("Enter new folder name:");
   if (!name || !name.trim()) return;
   try {
-    const res = await fetch("/api/folders", {
+    const res = await apiFetch("/api/folders", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: name.trim() }),
@@ -405,7 +415,7 @@ folderPills.addEventListener("click", async (e) => {
     const fid = delBtn.dataset.delFolder;
     if (!confirm("Delete this folder? Files inside will become Unfiled.")) return;
     try {
-      const res = await fetch(`/api/folders/${fid}`, { method: "DELETE" });
+      const res = await apiFetch(`/api/folders/${fid}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Failed to delete folder");
       if (activeFolder === fid) activeFolder = "all";
       showToast("Folder deleted");
@@ -431,6 +441,42 @@ folderPills.addEventListener("click", async (e) => {
     showToast(err, "error");
     window.history.replaceState({}, "", "/");
   }
+
+  try {
+    const cfgRes = await fetch("/api/config");
+    const cfg = await cfgRes.json();
+    if (cfg.clerkPublishableKey) {
+      await new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://cdn.jsdelivr.net/npm/@clerk/clerk-js@latest/dist/clerk.browser.js";
+        script.setAttribute("data-clerk-publishable-key", cfg.clerkPublishableKey);
+        script.crossOrigin = "anonymous";
+        script.onload = resolve;
+        script.onerror = reject;
+        document.head.appendChild(script);
+      });
+      clerkInstance = window.Clerk;
+      await clerkInstance.load();
+
+      document.getElementById("local-auth-box").classList.add("hidden");
+      document.getElementById("clerk-auth-box").classList.remove("hidden");
+      document.getElementById("local-user-controls").classList.add("hidden");
+
+      if (clerkInstance.user) {
+        clerkInstance.mountUserButton(document.getElementById("clerk-user-button"));
+        enterDashboard({
+          name: clerkInstance.user.fullName || clerkInstance.user.primaryEmailAddress?.emailAddress || "User",
+        });
+      } else {
+        authView.classList.remove("hidden");
+        clerkInstance.mountSignIn(document.getElementById("clerk-sign-in"));
+      }
+      return;
+    }
+  } catch {
+    // Fallback to local auth if Clerk fails to load
+  }
+
   try {
     const res = await fetch("/api/me");
     if (res.ok) {
